@@ -64,7 +64,7 @@ export default async function SupervisorTodayPage({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Today's Overview</h1>
+        <h1 className="text-3xl font-bold">Today&apos;s Overview</h1>
         <p className="text-muted-foreground">
           {format(new Date(date), "EEEE, MMMM d, yyyy")}
         </p>

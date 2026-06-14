@@ -1,7 +1,32 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
+import { isSupabaseConfigured } from "@/lib/core/supabase-config"
+
+const PUBLIC_PATHS = ["/login", "/setup", "/api/setup", "/api/auth"]
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`)
+  )
+}
 
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.match(/\.(?:svg|png|jpg|jpeg|gif|webp)$/)
+  ) {
+    return NextResponse.next()
+  }
+
+  if (!isSupabaseConfigured()) {
+    if (isPublicPath(pathname)) {
+      return NextResponse.next()
+    }
+    return NextResponse.redirect(new URL("/setup", request.url))
+  }
+
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -16,7 +41,7 @@ export async function middleware(request: NextRequest) {
         get(name: string) {
           return request.cookies.get(name)?.value
         },
-        set(name: string, value: string, options: any) {
+        set(name: string, value: string, options: Record<string, unknown>) {
           request.cookies.set({
             name,
             value,
@@ -33,7 +58,7 @@ export async function middleware(request: NextRequest) {
             ...options,
           })
         },
-        remove(name: string, options: any) {
+        remove(name: string, options: Record<string, unknown>) {
           request.cookies.set({
             name,
             value: "",
@@ -54,12 +79,7 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  // Allow login page and public assets
-  if (
-    request.nextUrl.pathname.startsWith("/login") ||
-    request.nextUrl.pathname.startsWith("/_next") ||
-    request.nextUrl.pathname.startsWith("/api/auth")
-  ) {
+  if (isPublicPath(pathname)) {
     return response
   }
 
@@ -67,7 +87,6 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Protect routes that require authentication
   if (!user) {
     return NextResponse.redirect(new URL("/login", request.url))
   }
@@ -77,13 +96,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 }
-

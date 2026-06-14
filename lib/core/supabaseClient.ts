@@ -1,24 +1,24 @@
-import { createClient } from "@supabase/supabase-js"
-import { createBrowserClient, createServerClient as createSSRServerClient } from "@supabase/ssr"
+import { createServerClient as createSSRServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { getSupabaseEnv } from "./supabase-config"
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error("Missing Supabase environment variables")
+type CookieToSet = {
+  name: string
+  value: string
+  options?: Parameters<ReturnType<typeof cookies>["set"]>[2]
 }
 
 // Server-side client (for server components)
 export function createServerClient() {
+  const { url, anonKey } = getSupabaseEnv()
   const cookieStore = cookies()
-  
-  return createSSRServerClient(supabaseUrl, supabaseAnonKey, {
+
+  return createSSRServerClient(url, anonKey, {
     cookies: {
       getAll() {
         return cookieStore.getAll()
       },
-      setAll(cookiesToSet) {
+      setAll(cookiesToSet: CookieToSet[]) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
             cookieStore.set(name, value, options)
@@ -32,12 +32,3 @@ export function createServerClient() {
     },
   })
 }
-
-// Client-side client
-export function createClientClient() {
-  return createBrowserClient(supabaseUrl, supabaseAnonKey)
-}
-
-// Direct client for simple queries (use with caution)
-export const supabase = createClient(supabaseUrl, supabaseAnonKey)
-
